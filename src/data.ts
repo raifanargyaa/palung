@@ -1,4 +1,5 @@
 /** Everything about the earthquake records: parsing, filtering and describing them. No drawing here. */
+import { getLang, LOCALE, t } from "./text";
 
 export interface Quakes {
   count: number;
@@ -25,8 +26,8 @@ const DAY = 86_400_000;
 export const toDate = (day: number) => new Date(EPOCH + day * DAY);
 export const toDay = (ms: number) => (ms - EPOCH) / DAY;
 export const yearStart = (year: number) => toDay(Date.UTC(year, 0, 1));
-export const formatDate = (day: number) =>
-  toDate(day).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const formatDate = (day: number, month: "long" | "short" = "long") =>
+  toDate(day).toLocaleDateString(LOCALE[getLang()], { day: "numeric", month, year: "numeric", timeZone: "UTC" });
 
 /** Reads the CSV into typed arrays. Rows that are not five finite numbers are skipped. */
 export function parseQuakes(csv: string, spare = 0): Quakes {
@@ -66,20 +67,36 @@ export function readFeed(feed: Feed, afterDay: number): number[][] {
   }).sort((a, b) => a[0] - b[0]);
 }
 
-export const isShown = (q: Quakes, i: number, from: number, to: number, minMag: number) =>
-  q.day[i] >= from && q.day[i] <= to && q.mag[i] >= minMag - 0.001;
+/** A circle on the surface. Depth does not count, so quakes far below a city are included. */
+export interface Near { lon: number; lat: number; km: number }
+const RAD = Math.PI / 180;
+const KM_PER_DEGREE = 111.2;
 
-export function countShown(q: Quakes, from: number, to: number, minMag: number): number {
+/** Flat-earth distance on the surface, scaled at the city's latitude. The shader uses the same formula. */
+export const kmFrom = (n: Near, lon: number, lat: number) =>
+  Math.hypot((lon - n.lon) * Math.cos(n.lat * RAD), lat - n.lat) * KM_PER_DEGREE;
+
+export const isShown = (q: Quakes, i: number, from: number, to: number, minMag: number, near: Near | null = null) =>
+  q.day[i] >= from && q.day[i] <= to && q.mag[i] >= minMag - 0.001 && (!near || kmFrom(near, q.lon[i], q.lat[i]) <= near.km);
+
+/** The strongest quake among those shown, or -1. */
+export function strongest(q: Quakes, from: number, to: number, minMag: number, near: Near | null): number {
+  let best = -1;
+  for (let i = 0; i < q.count; i++) if (isShown(q, i, from, to, minMag, near) && (best < 0 || q.mag[i] > q.mag[best])) best = i;
+  return best;
+}
+
+export function countShown(q: Quakes, from: number, to: number, minMag: number, near: Near | null = null): number {
   let n = 0;
-  for (let i = 0; i < q.count; i++) if (isShown(q, i, from, to, minMag)) n++;
+  for (let i = 0; i < q.count; i++) if (isShown(q, i, from, to, minMag, near)) n++;
   return n;
 }
 
 /** Number of quakes in each calendar year, starting at FIRST_YEAR. */
-export function perYear(q: Quakes, lastYear: number, minMag: number): number[] {
+export function perYear(q: Quakes, lastYear: number, minMag: number, near: Near | null = null): number[] {
   const bins = new Array<number>(lastYear - FIRST_YEAR + 1).fill(0);
   for (let i = 0; i < q.count; i++) {
-    if (q.mag[i] < minMag - 0.001) continue;
+    if (!isShown(q, i, -Infinity, Infinity, minMag, near)) continue;
     const b = toDate(q.day[i]).getUTCFullYear() - FIRST_YEAR;
     if (b >= 0 && b < bins.length) bins[b]++;
   }
@@ -107,19 +124,17 @@ export const CITIES: [name: string, lon: number, lat: number, big?: boolean][] =
   ["Manokwari", 134.08, -0.86], ["Biak", 136.08, -1.18], ["Nabire", 135.5, -3.37], ["Jayapura", 140.72, -2.53, true], ["Merauke", 140.4, -8.5],
   ["Davao", 125.61, 7.07], ["Christmas Island", 105.63, -10.45], ["Darwin", 130.84, -12.46], ["Sibolga", 98.78, 1.74], ["Gunungsitoli", 97.61, 1.29],
 ];
-const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 
 /** "96 km southwest of Padang", measured to the nearest city in the list above. */
 export function describePlace(lon: number, lat: number): string {
-  const rad = Math.PI / 180;
   let best = { name: "", km: Infinity, dx: 0, dy: 0 };
   for (const [name, clon, clat] of CITIES) {
-    const dy = (lat - clat) * 111.2;
-    const dx = (lon - clon) * 111.2 * Math.cos(((lat + clat) / 2) * rad);
+    const dy = (lat - clat) * KM_PER_DEGREE;
+    const dx = (lon - clon) * KM_PER_DEGREE * Math.cos(((lat + clat) / 2) * RAD);
     const km = Math.hypot(dx, dy);
     if (km < best.km) best = { name, km, dx, dy };
   }
-  if (best.km < 8) return `At ${best.name}`;
+  if (best.km < 8) return t().at(best.name);
   const turn = Math.round(Math.atan2(best.dx, best.dy) / (Math.PI / 4));
-  return `${Math.round(best.km)} km ${COMPASS[(turn + 8) % 8]} of ${best.name}`;
+  return t().from(Math.round(best.km), t().compass[(turn + 8) % 8], best.name);
 }

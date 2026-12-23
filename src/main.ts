@@ -1,6 +1,7 @@
-import { formatDate, parseQuakes, parseRelief, type Facts } from "./data";
+import { describePlace, formatDate, parseQuakes, parseRelief, toDay, type Facts } from "./data";
 import { Explore } from "./explore";
 import { hold, mix, progress, SHOTS } from "./shots";
+import { getLang, num, PAGE_ID, pickLang, setLang, t, type Lang } from "./text";
 import { World } from "./world";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,20 +13,39 @@ async function load(name: string) {
   return res;
 }
 
+const updatedDay = (facts: Facts) => toDay(Date.parse(facts.updated + " UTC"));
+
+const saved = { get: () => { try { return localStorage.getItem("lang"); } catch { return null; } },
+  set: (l: Lang) => { try { localStorage.setItem("lang", l); } catch { /* private mode: the choice lasts for this visit */ } } };
+
+/** Swaps the fixed text of the page. English is remembered from the HTML itself. */
+const english = new Map<HTMLElement, string>();
+function translatePage() {
+  document.documentElement.lang = getLang();
+  document.querySelectorAll<HTMLElement>("[data-t]").forEach((el) => {
+    if (!english.has(el)) english.set(el, el.innerHTML);
+    el.innerHTML = getLang() === "id" ? PAGE_ID[el.dataset.t!] ?? english.get(el)! : english.get(el)!;
+  });
+  for (const b of $("langs").children) b.setAttribute("aria-pressed", String((b as HTMLElement).lang === getLang()));
+}
+
 function fillFacts(facts: Facts) {
   document.querySelectorAll<HTMLElement>("[data-fact]").forEach((el) => {
     const v = facts[el.dataset.fact as keyof Facts];
-    if (typeof v === "number") el.textContent = v.toLocaleString("en-GB");
-    else if (typeof v === "string") el.textContent = v;
+    if (typeof v === "number") el.textContent = num(v);
+    else if (el.dataset.fact === "updated") el.textContent = formatDate(updatedDay(facts));
   });
 }
 
 async function start() {
+  setLang(pickLang(location.search, saved.get()));
+  translatePage();
+  $("open").textContent = t().explore;
   let world: World;
   try {
     world = new World($<HTMLCanvasElement>("scene"), $("labels"));
   } catch {
-    $("hint").textContent = "This browser can’t draw 3D. Turn on hardware acceleration, or try another browser.";
+    $("hint").textContent = t().no3d;
     return;
   }
   const [facts, relief, quakes] = await Promise.all([
@@ -68,10 +88,9 @@ async function start() {
     const run = Math.min(1, Math.max(0, p - aceh)); // 0 to 1 while the Aceh section scrolls by
     const from = facts.acehDay - 90, to = from + run * 180;
     world.setView({ from, to, minMag: 0, glow: 1 });
-    if (Math.abs(p - aceh - 0.5) > 1) return;
     $("clock").textContent = formatDate(to);
     const n = acehDays.filter((d) => d <= to).length;
-    $("tally").textContent = `${n.toLocaleString("en-GB")} quakes so far`;
+    $("tally").textContent = t().soFar(num(n));
   };
 
   let back = 0;
@@ -80,28 +99,28 @@ async function start() {
     explore.end();
     document.body.classList.remove("exploring");
     $("panel").hidden = true;
-    $("open").textContent = "Explore";
+    $("open").textContent = t().explore;
     scrollTo({ top: back, behavior: "instant" });
     if (location.hash === "#explore") history.replaceState(null, "", location.pathname + location.search);
     follow();
   };
-  const explore = new Explore(world, quakes, facts.updated, close);
+  const explore = new Explore(world, quakes, updatedDay(facts), close);
   const open = () => {
     if (explore.open) return;
     back = scrollY;
     document.body.classList.add("exploring");
     $("panel").hidden = false;
-    $("open").textContent = "Back to the story";
+    $("open").textContent = t().back;
     explore.start();
   };
   $("open").addEventListener("click", () => (explore.open ? close() : open()));
   $("open2").addEventListener("click", open);
   $("home").addEventListener("click", (e) => { e.preventDefault(); close(); scrollTo({ top: 0 }); });
 
-  $("strongest").append(...facts.strongest.map((s) => {
+  const listStrongest = () => $("strongest").replaceChildren(...facts.strongest.map((s) => {
     const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button";
-    const cells = [["b", s.mag.toFixed(1)], ["span", s.place.replace(/^\d{4} /, "")], ["span", s.date]].map(([tag, text]) => {
+    const cells = [["b", s.mag.toLocaleString(getLang() === "id" ? "id-ID" : "en-GB", { minimumFractionDigits: 1 })], ["span", getLang() === "id" ? describePlace(s.lon, s.lat) : s.place.replace(/^\d{4} /, "")], ["span", formatDate(s.day, "short")]].map(([tag, text]) => {
       const el = document.createElement(tag);
       el.textContent = text;
       return el;
@@ -112,12 +131,26 @@ async function start() {
     return li;
   }));
 
+  listStrongest();
+
+  for (const b of $("langs").children) b.addEventListener("click", () => {
+    setLang((b as HTMLElement).lang as Lang);
+    saved.set(getLang());
+    translatePage();
+    fillFacts(facts);
+    listStrongest();
+    explore.relabel();
+    $("open").textContent = explore.open ? t().back : t().explore;
+    $("hint").textContent = t().scroll;
+    if (!explore.open) follow();
+  });
+
   addEventListener("scroll", () => { if (!explore.open) follow(); }, { passive: true });
   new ResizeObserver(() => { measure(); if (!explore.open) follow(); }).observe($("story"));
   addEventListener("resize", () => { measure(); if (!explore.open) follow(); });
   measure();
   follow();
-  $("hint").textContent = "Scroll to go under";
+  $("hint").textContent = t().scroll;
   if (location.hash === "#explore") open();
 
   const frame = (now: number) => {
@@ -131,5 +164,5 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
-  $("hint").textContent = "The earthquake data didn’t load. Check your connection and reload the page.";
+  $("hint").textContent = t().failed;
 });

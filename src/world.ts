@@ -1,7 +1,7 @@
 /** The 3D scene: relief, quakes, frame and labels. It knows nothing about the page around it. */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { AREA, CITIES, isShown, type Quakes, type Relief } from "./data";
+import { AREA, CITIES, isShown, type Near, type Quakes, type Relief } from "./data";
 import type { Shot } from "./shots";
 
 const MID = { lon: 117.5, lat: -2.5 };
@@ -15,7 +15,7 @@ const at = (lon: number, lat: number, depth: number, out = new THREE.Vector3()) 
 
 const beadVertex = /* glsl */ `
   attribute float mag; attribute float day;
-  uniform vec4 box; uniform vec2 span; uniform float timeMix, minMag, glow, scale, dpr, clear, boost;
+  uniform vec4 box, near; uniform vec2 span; uniform float timeMix, minMag, glow, scale, dpr, clear, boost;
   varying vec3 tint; varying float lit;
   vec3 ramp(float km) {
     vec3 c = mix(vec3(1., .93, .76), vec3(1., .66, .33), smoothstep(0., 70., km));
@@ -29,6 +29,8 @@ const beadVertex = /* glsl */ `
     float inTime = step(span.x, day) * step(day, span.y);
     float fresh = glow * inTime * exp(-(span.y - day) / 45.);
     float show = a.x * a.y * b.x * b.y * mix(1., inTime, timeMix) * step(minMag - .001, mag);
+    // near is x, z, east-west squeeze and radius in degrees; a radius of 0 turns it off
+    if (near.w > 0.) show *= step(length((position.xz - near.xy) * vec2(near.z, 1.)), near.w);
     vec4 view = modelViewMatrix * vec4(position, 1.);
     vec4 clip = projectionMatrix * view;
     show *= mix(1., smoothstep(-.34, -.22, clip.x / clip.w), clear);
@@ -66,7 +68,7 @@ const reliefFragment = /* glsl */ `
     gl_FragColor = vec4(c.rgb, c.a * mix(1., smoothstep(-.42, -.18, clip.x / clip.w), clear));
   }`;
 
-export interface View { from: number; to: number; minMag: number; glow: number; boost?: number }
+export interface View { from: number; to: number; minMag: number; glow: number; boost?: number; near?: Near | null }
 export interface Picked { index: number; x: number; y: number }
 
 export class World {
@@ -152,7 +154,7 @@ export class World {
       vertexShader: beadVertex, fragmentShader: beadFragment,
       uniforms: {
         box: { value: new THREE.Vector4() }, span: { value: new THREE.Vector2(0, 1e6) }, timeMix: { value: 0 },
-        minMag: { value: 0 }, glow: { value: 0 }, scale: { value: 1 }, dpr: { value: 1 }, clear: { value: 0 }, boost: { value: 1 },
+        minMag: { value: 0 }, glow: { value: 0 }, scale: { value: 1 }, dpr: { value: 1 }, clear: { value: 0 }, boost: { value: 1 }, near: { value: new THREE.Vector4(0, 0, 1, 0) },
       },
     }));
     this.beads.frustumCulled = false;
@@ -219,6 +221,8 @@ export class World {
     u.minMag.value = v.minMag;
     u.glow.value = v.glow;
     u.boost.value = v.boost ?? 1; // fewer beads on screen can afford to be bigger
+    if (v.near) u.near.value.set(v.near.lon - MID.lon, MID.lat - v.near.lat, Math.cos(THREE.MathUtils.degToRad(v.near.lat)), v.near.km * KM);
+    else u.near.value.set(0, 0, 1, 0);
     this.dirty = true;
   }
 
@@ -269,14 +273,14 @@ export class World {
   }
 
   /** Nearest visible quake to a point on screen. Nearer to the camera wins when two overlap. */
-  pick(x: number, y: number, from: number, to: number, minMag: number): number {
+  pick(x: number, y: number, from: number, to: number, minMag: number, near: Near | null = null): number {
     const q = this.quakes, p = new THREE.Vector3(), m = new THREE.Matrix4();
     m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     const scale = this.size.h / (2 * Math.tan(THREE.MathUtils.degToRad(17.5)));
     const boost = this.beads.material.uniforms.boost.value as number;
     let best = -1, score = Infinity;
     for (let i = 0; i < q.count; i++) {
-      if (!isShown(q, i, from, to, minMag)) continue;
+      if (!isShown(q, i, from, to, minMag, near)) continue;
       at(q.lon[i], q.lat[i], q.depth[i], p);
       const far = p.distanceTo(this.camera.position);
       p.applyMatrix4(m);

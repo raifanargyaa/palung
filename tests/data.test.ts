@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { countShown, describePlace, energyVsM5, parseQuakes, parseRelief, perYear, push, readFeed, toDay, yearStart } from "../src/data";
+import { countShown, describePlace, energyVsM5, parseQuakes, kmFrom, parseRelief, perYear, push, readFeed, strongest, toDay, yearStart } from "../src/data";
+import { PAGE_ID, pickLang, setLang } from "../src/text";
 import { hold, mix, progress, SHOTS } from "../src/shots";
 
 const csv = "day,lon,lat,depth,mag\n0.5,95.98,3.30,30,9.1\n400,110,-8,100,5.0\nbad,row\n401,110,-8,x,5.0\n";
@@ -40,6 +41,41 @@ describe("descriptions", () => {
     expect(describePlace(105.85, -6.21)).toMatch(/km (west|northwest|southwest|southeast|east) of/);
   });
   it("scales energy by about 32 per magnitude", () => expect(energyVsM5(6)).toBeCloseTo(31.6, 1));
+});
+
+describe("languages", () => {
+  it("uses the link first, then the saved choice, then English", () => {
+    expect(pickLang("?lang=id", "en")).toBe("id");
+    expect(pickLang("", "id")).toBe("id");
+    expect(pickLang("?lang=xx", null)).toBe("en");
+  });
+  it("describes places in Indonesian", () => {
+    setLang("id");
+    expect(describePlace(100.35, -1.95)).toBe("111 km di selatan Padang");
+    setLang("en");
+  });
+  it("translates every marked element and keeps its numbers", () => {
+    const html = readFileSync("index.html", "utf8");
+    const keys = [...html.matchAll(/data-t="([^"]+)"/g)].map((m) => m[1]);
+    expect(keys.sort()).toEqual(Object.keys(PAGE_ID).sort());
+    const facts = (s: string) => [...s.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1]).sort();
+    expect(facts(Object.values(PAGE_ID).join(""))).toEqual(facts(html));
+  });
+});
+
+describe("near a city", () => {
+  const padang = { lon: 100.35, lat: -0.95, km: 150 };
+  it("measures distance on the surface", () => {
+    expect(kmFrom(padang, 100.35, -1.95)).toBeCloseTo(111.2, 1);
+    expect(kmFrom(padang, 101.35, -0.95)).toBeCloseTo(111.2, 0);
+  });
+  it("counts and finds the strongest only inside the circle", () => {
+    const q = parseQuakes("h\n1,100.35,-1,10,5\n2,100.4,-1.5,90,7.6\n3,110,-8,10,9\n");
+    expect(countShown(q, 0, 10, 4.5, padang)).toBe(2);
+    expect(strongest(q, 0, 10, 4.5, padang)).toBe(1);
+    expect(strongest(q, 0, 10, 8, padang)).toBe(-1);
+    expect(perYear(q, 1973, 4.5, padang)).toEqual([2]);
+  });
 });
 
 describe("story camera", () => {
