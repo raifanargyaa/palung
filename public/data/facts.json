@@ -1,0 +1,89 @@
+{
+ "count": 45946,
+ "firstYear": 1973,
+ "updated": "22 December 2026",
+ "deepest": 678,
+ "shallowShare": 69,
+ "fixedDepth": 13352,
+ "javaTotal": 2475,
+ "javaAbove": 2353,
+ "javaGap": 9,
+ "javaBelow": 113,
+ "acehBefore": 12,
+ "acehAfter": 895,
+ "acehDay": 11682.0,
+ "strongest": [
+  {
+   "day": 11682.0,
+   "lon": 95.98,
+   "lat": 3.29,
+   "depth": 30,
+   "mag": 9.1,
+   "place": "2004 Great Sumatra-Andaman Islands Earthquake",
+   "date": "26 Dec 2004"
+  },
+  {
+   "day": 11774.7,
+   "lon": 97.11,
+   "lat": 2.08,
+   "depth": 30,
+   "mag": 8.6,
+   "place": "2005 Nias-Simeulue Earthquake",
+   "date": "28 Mar 2005"
+  },
+  {
+   "day": 14345.4,
+   "lon": 93.06,
+   "lat": 2.33,
+   "depth": 20,
+   "mag": 8.6,
+   "place": "2012 Wharton Basin Earthquake",
+   "date": "11 Apr 2012"
+  },
+  {
+   "day": 12672.5,
+   "lon": 101.37,
+   "lat": -4.44,
+   "depth": 34,
+   "mag": 8.4,
+   "place": "2007 Bengkulu Earthquake",
+   "date": "12 Sep 2007"
+  },
+  {
+   "day": 1691.3,
+   "lon": 118.39,
+   "lat": -11.15,
+   "depth": 16,
+   "mag": 8.3,
+   "place": "1977 Sumba, Indonesia Earthquake",
+   "date": "19 Aug 1977"
+  },
+  {
+   "day": 8447.2,
+   "lon": 136.95,
+   "lat": -0.89,
+   "depth": 33,
+   "mag": 8.1,
+   "place": "1996 Biak, Indonesia Earthquake",
+   "date": "17 Feb 1996"
+  },
+  {
+   "day": 1323.7,
+   "lon": 124.02,
+   "lat": 6.26,
+   "depth": 33,
+   "mag": 7.9,
+   "place": "19 km WNW of Palimbang, Philippines",
+   "date": "16 Aug 1976"
+  },
+  {
+   "day": 2445.2,
+   "lon": 136.04,
+   "lat": -1.68,
+   "depth": 5,
+   "mag": 7.9,
+   "place": "55 km S of Biak, Indonesia",
+   "date": "12 Sep 1979"
+  }
+ ]
+}

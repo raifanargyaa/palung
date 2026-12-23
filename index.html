@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palung</title>
+<meta name="claude:search" content="Palung is an interactive 3D story about the earthquakes beneath Indonesia. You scroll to tilt from a map to a side view and see the sinking plate, then explore freely by year, magnitude and place. Deep red field, coloured beads, a relief map floating on top.">
+<meta name="description" content="A 3D story of the ground beneath Indonesia, drawn by every magnitude 4.5+ earthquake since 1973.">
+<meta property="og:title" content="Palung: the shape beneath Indonesia">
+<meta property="og:description" content="Every magnitude 4.5+ earthquake since 1973, in 3D. Scroll to go under.">
+<meta name="theme-color" content="#4a0f1c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234a0f1c'/%3E%3Cpath d='M4 10h8c4 0 7 14 15 15' fill='none' stroke='%23ffeec2' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D view of earthquakes beneath Indonesia" role="img"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="bar">
+  <a href="#top" id="home">Palung</a>
+  <button type="button" id="open" class="btn small">Explore</button>
+</header>
+
+<main id="story">
+  <section data-shot="intro" id="top">
+    <div class="text first">
+      <h1>Palung</h1>
+      <p class="lead">The ground beneath Indonesia has a shape you can’t see from the surface. <span data-fact="count">45,946</span> earthquakes draw it.</p>
+      <p class="hint" id="hint" role="status">Loading the catalogue</p>
+    </div>
+  </section>
+
+  <section data-shot="above">
+    <div class="text">
+      <h2>From above, it looks like scatter</h2>
+      <p>Each bead is an earthquake of magnitude 4.5 or more, recorded since 1973. A bigger bead is a stronger quake, and colour shows how deep it started.</p>
+      <div class="scale" role="img" aria-label="Colour scale: pale yellow at the surface, orange near 70 km, red near 200 km, violet near 420 km, blue below 600 km">
+        <i></i><span>Surface</span><span>200 km</span><span>420 km</span><span>650 km</span>
+      </div>
+    </div>
+  </section>
+
+  <section data-shot="side">
+    <div class="text">
+      <h2>From the side, it’s a plate</h2>
+      <p>This is a slice through Java, seen from the east. On the left, the Australian plate bends down at the trench and slides under the island, about 5 to 7 cm a year.</p>
+      <p>The plate itself is invisible here. The quakes inside it give it away.</p>
+    </div>
+  </section>
+
+  <section data-shot="quiet">
+    <div class="text">
+      <h2>Then it goes quiet</h2>
+      <p>Between the two outlines, 300 to 480 km down, this slice holds only <b data-fact="javaGap">9</b> quakes. There are <span data-fact="javaAbove">2,353</span> above and <span data-fact="javaBelow">113</span> below.</p>
+      <p>The USGS reads a gap at about this depth as the plate changing from being stretched to being squeezed.</p>
+    </div>
+  </section>
+
+  <section data-shot="aceh" class="long">
+    <div class="text">
+      <h2>Aceh, 26 December 2004</h2>
+      <p>Keep scrolling to move through 180 days. In the 90 days before the magnitude 9.1, this area recorded <span data-fact="acehBefore">12</span> quakes. In the 90 days after, it recorded <b data-fact="acehAfter">895</b>.</p>
+      <p>The tsunami that followed killed more than 220,000 people around the Indian Ocean.</p>
+      <p class="clock"><strong id="clock">27 September 2004</strong><span id="tally">0 quakes so far</span></p>
+    </div>
+  </section>
+
+  <section data-shot="banda">
+    <div class="text">
+      <h2>Under the Banda Sea, it folds</h2>
+      <p>Near Maluku the quakes curve like the bowl of a spoon. One explanation is a single plate, bent through 180 degrees as the trench rolled backwards.</p>
+    </div>
+  </section>
+
+  <section data-shot="below" class="last">
+    <div class="text">
+      <h2>Now look around yourself</h2>
+      <p>Turn the block, play the years, and tap any bead to see what it was.</p>
+      <p><button type="button" id="open2" class="btn">Explore the map</button></p>
+    </div>
+  </section>
+</main>
+
+<footer id="notes">
+  <div>
+    <section>
+      <h2>The strongest since 1973</h2>
+      <ol id="strongest"></ol>
+    </section>
+    <section>
+      <h2>About the data</h2>
+      <p>Earthquakes come from the <a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS catalogue</a>, updated <span data-fact="updated">22 December 2026</span>. The most recent ones load live from USGS when you explore. Relief is from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>.</p>
+      <p>Depth is drawn at true scale. Mountains and trenches are ten times taller than life so you can see them.</p>
+      <p><span data-fact="fixedDepth">13,352</span> quakes have a depth of exactly 10 or 33 km. Those are standard values used when the real depth is uncertain, and they form the thin flat layers near the top. Smaller quakes were also recorded less completely in the early years.</p>
+      <p>Further reading: <a href="https://www.usgs.gov/publications/seismicity-earth-1900-2012-java-and-vicinity">USGS on Java and vicinity</a> and <a href="https://doi.org/10.1038/ngeo917">Spakman and Hall on the Banda arc</a>.</p>
+      <p>This is not a warning service. For current alerts in Indonesia, use <a href="https://www.bmkg.go.id/">BMKG</a>.</p>
+    </section>
+  </div>
+</footer>
+
+<div id="panel" hidden>
+  <div id="card" hidden>
+    <button type="button" id="shut" aria-label="Close details">Close</button>
+    <h2 id="c-mag"></h2>
+    <p id="c-place"></p>
+    <dl><div><dt>Depth</dt><dd id="c-depth"></dd></div><div><dt>Date</dt><dd id="c-date"></dd></div><div><dt>Energy</dt><dd id="c-energy"></dd></div></dl>
+  </div>
+  <div id="tools">
+    <p id="sum" role="status"></p>
+    <div class="group" role="group" aria-label="Minimum magnitude" id="mags"></div>
+    <div class="group" role="group" aria-label="Views" id="views"></div>
+  </div>
+  <div id="time">
+    <button type="button" id="play" class="btn small">Play the years</button>
+    <div id="years">
+      <div id="bars" aria-hidden="true"></div>
+      <input type="range" id="year" aria-label="Year">
+      <p><span>1973</span><output id="yearText" for="year">All years</output><span id="lastYear"></span></p>
+    </div>
+    <div class="group"><button type="button" id="all" aria-pressed="true">All years</button><button type="button" id="recent" aria-pressed="false">Last 30 days</button></div>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
